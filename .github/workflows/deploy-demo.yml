@@ -36,3 +36,48 @@ jobs:
           keep_files: true
           exclude_assets: ".github"
           commit_message: "Deploy ${{ steps.demo.outputs.name }} from ${{ github.ref_name }} (${{ github.sha }})"
+
+      - name: Checkout gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Regenerate root landing page
+        working-directory: site
+        run: |
+          esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+          {
+            cat <<'HTML'
+          <!doctype html>
+          <html lang="zh-Hant">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>github-pages-demo</title>
+          <style>body{font-family:system-ui,sans-serif;margin:3rem auto;max-width:36rem;padding:0 1rem;line-height:1.6}li{margin:.4rem 0}</style>
+          </head>
+          <body>
+          <h1>GitHub Pages demos</h1>
+          <p>每個 demo 一個 <code>demo/&lt;name&gt;</code> branch，發布到同名子目錄。</p>
+          <ul>
+          HTML
+            for d in */; do
+              d=${d%/}
+              [ "$d" = assets ] && continue
+              [ -f "$d/index.html" ] || continue
+              title=$(tr '\n' ' ' < "$d/index.html" | sed -n 's:.*<title>\([^<]*\)</title>.*:\1:p' | esc)
+              echo "  <li><a href=\"$d/\">$d</a> — ${title:-$d}</li>"
+            done
+            echo "</ul>"
+            echo "</body>"
+            echo "</html>"
+          } > index.html
+
+      - name: Commit landing page
+        working-directory: site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || { git commit -m "Update landing page"; git push; }
