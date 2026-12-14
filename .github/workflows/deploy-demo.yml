@@ -1,0 +1,38 @@
+name: Deploy demo to gh-pages subfolder
+
+# Each demo lives on its own branch: demo/<name>
+# Pushing demo/<name> publishes that branch to gh-pages/<name>/,
+# leaving the root index, shared assets/, and other demos untouched.
+on:
+  push:
+    branches:
+      - "demo/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve demo name from branch
+        id: demo
+        run: echo "name=${GITHUB_REF_NAME#demo/}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to gh-pages/<demo>/
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: .
+          destination_dir: ${{ steps.demo.outputs.name }}
+          keep_files: true
+          exclude_assets: ".github"
+          commit_message: "Deploy ${{ steps.demo.outputs.name }} from ${{ github.ref_name }} (${{ github.sha }})"
